@@ -1,0 +1,6 @@
+services:
+  - type: web
+    name: pavilion-kl-chiller-controls
+    runtime: static
+    buildCommand: ""
+    staticPublishPath: .
