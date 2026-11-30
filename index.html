@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pavilion KL Chiller Controls</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: an engineering explainer GEnergy shows the customer across the table
+   IDEA the plant-room P&ID and controls datasheet: chilled water blue, condenser green, control orange
+   PICTURE three drawings: BMS layers, one series-counterflow pair with live temperatures, the optimiser's plant curve
+   COLOUR white ground, CHW blue #1565c0, CW green #4f8f16, Niagara orange #e8590c; night #0f141a
+   TYPE Space Grotesk 600 titles + Inter text
+   LAYOUT blue title band with the conclusion; each section a full-width drawing then logic beside tables; stacks under 600px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f141a);--ink:light-dark(#111820,#e8edf2);--mute:light-dark(#55606c,#9aa7b4);--line:light-dark(#d5dbe1,#2a333d);--panel:light-dark(#f3f6f9,#17202a);--chw:light-dark(#1565c0,#5aa2f0);--cw:light-dark(#4f8f16,#86c84a);--ctl:light-dark(#e8590c,#ff8a4c);--band:light-dark(#0b3d6e,#0a2440)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;letter-spacing:-.02em;line-height:1.1;text-wrap:balance;margin:0 0 .5em}
+h1{font-size:clamp(30px,4.4vw,48px)}
+h2{font-size:clamp(24px,3vw,34px)}
+h3{font-size:19px;margin-top:1.4em}
+p{max-width:70ch;margin:0 0 1em}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--band);color:#fff}
+.top p{color:#dbe7f3;font-size:17px}
+.top .meta{font-size:14px;color:#a9c3dc}
+.keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:12px;margin-top:20px}
+.keys div{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:8px;padding:12px 14px;font-size:15px;color:#e8f0f8}
+.keys b{display:block;font-family:"Space Grotesk",sans-serif;font-size:17px;color:#fff}
+nav{display:flex;flex-wrap:wrap;gap:8px 18px;padding:12px max(5vw,16px);border-bottom:1px solid var(--line);font-size:15px}
+nav a{color:var(--chw);text-decoration:none;font-weight:600}
+nav a:hover,nav a:focus-visible{text-decoration:underline}
+section{border-bottom:1px solid var(--line)}
+figure{margin:0 0 18px}
+figcaption{font-size:14px;color:var(--mute);margin-top:8px;max-width:90ch}
+.scroll{overflow-x:auto}
+.dia{display:block;width:100%;min-width:760px;height:auto;color:var(--ink)}
+.dia text{font:13px Inter,sans-serif;fill:currentColor}
+.dia .t{font:600 15px "Space Grotesk",sans-serif}
+.dia .s{font-size:12px;fill:var(--mute)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;font-size:14px;color:var(--mute)}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+tr.best td{background:color-mix(in srgb,var(--ctl) 14%,transparent);font-weight:600}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 16px;font:13.5px/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-x:auto;margin:0}
+.code{position:relative;margin-bottom:16px}
+.copy{position:absolute;top:8px;right:8px;font:600 13px Inter,sans-serif;min-height:34px;padding:0 12px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.copy:focus-visible,input:focus-visible{outline:3px solid var(--ctl);outline-offset:2px}
+.ctrls{display:grid;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));gap:14px 24px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin-bottom:16px}
+.ctrls label{display:block;font-size:14px;font-weight:600}
+.ctrls output{float:right;font-variant-numeric:tabular-nums;color:var(--ctl);white-space:nowrap}
+input[type=range]{width:100%;height:44px;accent-color:var(--ctl);margin:0}
+.lift{display:grid;grid-template-columns:10.5em minmax(0,1fr) 5em;gap:6px 10px;align-items:center;font-size:14px}
+.lift .bar{height:18px;border-radius:3px;background:var(--line)}
+.lift .bar i{display:block;height:100%;border-radius:3px}
+.lift .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.steps{list-style:none;padding:0;margin:0 0 20px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;counter-reset:s}
+.steps li{position:relative;padding:34px 10px 0 0;font-size:14px;counter-increment:s}
+.steps li::before{content:counter(s);position:absolute;top:0;left:0;width:26px;height:26px;border-radius:50%;background:var(--ctl);color:#fff;font:600 14px/26px "Space Grotesk",sans-serif;text-align:center;z-index:1}
+.steps li::after{content:"";position:absolute;top:12px;left:26px;right:0;height:3px;background:var(--ctl);opacity:.35}
+.steps li:last-child::after{display:none}
+.steps b{display:block;font-size:15px}
+.fig{position:relative;min-height:320px;border:1px solid var(--line);border-radius:8px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig text{font:12px Inter,sans-serif;fill:var(--mute)}
+.result{font-size:15px;margin:10px 0 14px}
+.result b{font-family:"Space Grotesk",sans-serif;font-size:22px;color:var(--ctl)}
+.note{font-size:14px;color:var(--mute)}
+ul.tight{padding-left:1.2em;margin:0 0 1em}ul.tight li{margin-bottom:6px}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}.steps{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:18px}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);text-align:left;font-weight:600;color:var(--mute)}.steps{grid-template-columns:repeat(2,minmax(0,1fr))}.lift{grid-template-columns:8em minmax(0,1fr) 4.5em}}
+</style></head><body>
+
+<header class="band top"><div class="wrap">
+<h1>Pavilion KL chiller plant: new BMS layer, series-counterflow logic and staging optimiser</h1>
+<p>Niagara 4 takes over the plant logic. The Schneider controllers stay as field I/O and safeties. Each A/B pair runs as one series-counterflow unit, and an optimiser picks the cheapest set of pairs for the load every few minutes.</p>
+<div class="keys">
+<div><b>One master</b>Only the JACE commands chillers, pumps and valves. Schneider staging is switched off.</div>
+<div><b>Pairs, not chillers</b>B makes the final 7 °C, A pre-cools at a computed midpoint. Both see a lower lift than in parallel.</div>
+<div><b>Pick by kW, not by RT</b>Every combination of pairs is scored on predicted plant kW, with margin and anti-cycling rules.</div>
+</div>
+<p class="meta" style="margin-top:18px">GEnergy · Draft for discussion · 30 November 2026 · Companion to the written proposal</p>
+</div></header>
+
+<nav aria-label="Sections"><a href="#architecture">1. BMS architecture</a><a href="#series">2. Series-counterflow pair</a><a href="#optimiser">3. Selection optimiser</a><a href="#build">4. Building it in Niagara</a></nav>
+
+<section id="architecture" class="band"><div class="wrap">
+<h2>1. Niagara sits on top; Schneider becomes the I/O layer</h2>
+<figure>
+<div class="scroll">
+<svg class="dia" viewBox="0 0 1000 640" role="img" aria-label="Four-layer BMS architecture: operators and Niagara Supervisor at the top, JACE 9000 plant controller in the middle, Schneider controllers, chiller panels and meters below, plant equipment at the bottom.">
+<defs>
+<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+<marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--ctl)"/></marker>
+</defs>
+<text x="20" y="22" class="s">ENTERPRISE / OPERATOR</text>
+<rect x="30" y="34" width="230" height="78" rx="8" fill="var(--panel)" stroke="var(--line)"/>
+<text x="46" y="62" class="t">Operators</text><text x="46" y="84">Browser, tablet, phone</text><text x="46" y="102" class="s">Role-based logins</text>
+<rect x="360" y="34" width="280" height="78" rx="8" fill="var(--panel)" stroke="var(--chw)" stroke-width="2"/>
+<text x="376" y="62" class="t">Niagara 4 Supervisor</text><text x="376" y="84">Graphics, alarms, histories, reports</text><text x="376" y="102" class="s">Server or VM in the BMS room</text>
+<rect x="740" y="34" width="230" height="78" rx="8" fill="var(--panel)" stroke="var(--line)" stroke-dasharray="5 4"/>
+<text x="756" y="62" class="t">Energy analytics</text><text x="756" y="84">kW/RT, M&amp;V, fault rules</text><text x="756" y="102" class="s">Optional</text>
+<line x1="262" y1="73" x2="356" y2="73" stroke="currentColor" stroke-width="1.5" marker-end="url(#ah)" marker-start="url(#ah)"/><text x="284" y="65" class="s">HTTPS</text>
+<line x1="642" y1="73" x2="736" y2="73" stroke="currentColor" stroke-width="1.5" marker-end="url(#ah)"/><text x="660" y="65" class="s">histories</text>
+
+<text x="20" y="160" class="s">PLANT CONTROL</text>
+<line x1="500" y1="114" x2="500" y2="168" stroke="currentColor" stroke-width="1.5" marker-end="url(#ah)" marker-start="url(#ah)"/>
+<text x="510" y="146" class="s">Fox/TLS: setpoints, schedules, trends</text>
+<rect x="250" y="172" width="500" height="120" rx="8" fill="color-mix(in srgb,var(--ctl) 10%,var(--bg))" stroke="var(--ctl)" stroke-width="2.5"/>
+<text x="268" y="200" class="t">JACE 9000 plant controller (Niagara 4)</text>
+<g font-size="13">
+<rect x="268" y="214" width="146" height="30" rx="5" fill="var(--bg)" stroke="var(--ctl)"/><text x="280" y="234">Pair sequencer ×5</text>
+<rect x="424" y="214" width="146" height="30" rx="5" fill="var(--bg)" stroke="var(--ctl)"/><text x="436" y="234">Staging optimiser</text>
+<rect x="580" y="214" width="154" height="30" rx="5" fill="var(--bg)" stroke="var(--ctl)"/><text x="592" y="234">Pump &amp; valve logic</text>
+<rect x="268" y="252" width="146" height="30" rx="5" fill="var(--bg)" stroke="var(--ctl)"/><text x="280" y="272">CHWS reset</text>
+<rect x="424" y="252" width="146" height="30" rx="5" fill="var(--bg)" stroke="var(--ctl)"/><text x="436" y="272">Run-hour rotation</text>
+<rect x="580" y="252" width="154" height="30" rx="5" fill="var(--bg)" stroke="var(--ctl)"/><text x="592" y="272">Alarms, heartbeat</text>
+</g>
+
+<text x="20" y="366" class="s">FIELD INTEGRATION</text>
+<path d="M330 294 V 372" stroke="var(--ctl)" stroke-width="2" fill="none" marker-end="url(#ao)"/>
+<path d="M500 294 V 372" stroke="var(--ctl)" stroke-width="2" fill="none" marker-end="url(#ao)"/>
+<path d="M670 294 V 372" stroke="var(--ctl)" stroke-width="2" fill="none" marker-end="url(#ao)"/>
+<text x="338" y="352" class="s">BACnet/IP R/W, priority 8</text>
+<text x="508" y="352" class="s">BACnet or Modbus TCP</text>
+<text x="678" y="330" class="s">Modbus RTU (RS-485)</text>
+<path d="M230 376 C 200 330, 220 300, 246 292" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="5 4" fill="none" marker-end="url(#ah)"/>
+<text x="24" y="272" class="s">heartbeat 10 s; on loss,</text><text x="24" y="288" class="s">hold safe state + alarm</text>
+<rect x="30" y="376" width="300" height="120" rx="8" fill="var(--panel)" stroke="var(--line)"/>
+<text x="46" y="404" class="t">Existing Schneider controllers</text>
+<text x="46" y="428">Valve, pump and sensor I/O</text><text x="46" y="448">Hardwired safeties stay local</text>
+<text x="46" y="476" fill="var(--ctl)" style="fill:var(--ctl)">Staging program disabled</text>
+<line x1="46" y1="471" x2="218" y2="471" stroke="var(--ctl)" stroke-width="1.5"/>
+<rect x="350" y="376" width="300" height="120" rx="8" fill="var(--panel)" stroke="var(--line)"/>
+<text x="366" y="404" class="t">Chiller panels ×10</text>
+<text x="366" y="428">Comms card or gateway per chiller</text><text x="366" y="448">Enable, setpoint, demand limit</text><text x="366" y="468">Faults, %RLA, kW</text>
+<rect x="670" y="376" width="300" height="120" rx="8" fill="var(--panel)" stroke="var(--line)"/>
+<text x="686" y="404" class="t">Meters and drives</text>
+<text x="686" y="428">BTU, flow and power meters</text><text x="686" y="448">CHWP ×5, CDWP ×5 VSDs</text><text x="686" y="468" class="s">Cooling towers (option)</text>
+
+<text x="20" y="540" class="s">PLANT EQUIPMENT</text>
+<g font-size="13">
+<rect x="30" y="552" width="140" height="56" rx="6" fill="none" stroke="var(--chw)" stroke-width="2"/><text x="44" y="576">Isolation valves</text><text x="44" y="596" class="s">MV1–MV36</text>
+<rect x="190" y="552" width="140" height="56" rx="6" fill="none" stroke="var(--chw)" stroke-width="2"/><text x="204" y="576">Bypass valves</text><text x="204" y="596" class="s">BP1–BP19</text>
+<rect x="350" y="552" width="140" height="56" rx="6" fill="none" stroke="var(--chw)" stroke-width="2"/><text x="364" y="576">Chillers</text><text x="364" y="596" class="s">6 × 1,700, 4 × 850 RT</text>
+<rect x="510" y="552" width="140" height="56" rx="6" fill="none" stroke="var(--cw)" stroke-width="2"/><text x="524" y="576">Pumps</text><text x="524" y="596" class="s">CHWP, CDWP</text>
+<rect x="670" y="552" width="140" height="56" rx="6" fill="none" stroke="var(--cw)" stroke-width="2"/><text x="684" y="576">Sensors</text><text x="684" y="596" class="s">Temp, flow, ΔP</text>
+<rect x="830" y="552" width="140" height="56" rx="6" fill="none" stroke="var(--cw)" stroke-width="2"/><text x="844" y="576">Cooling towers</text><text x="844" y="596" class="s">Fans, basin</text>
+</g>
+<path d="M180 498 V 548 M500 498 V 548 M820 498 V 548" stroke="currentColor" stroke-width="1.5" marker-end="url(#ah)"/>
+<text x="188" y="528" class="s">hardwired I/O</text><text x="508" y="528" class="s">chiller controls</text><text x="828" y="528" class="s">drives, meters</text>
+</svg>
+</div>
+<figcaption>Orange is new control. All plant commands start in the JACE; the Schneider controllers only pass I/O and keep their hardwired interlocks. Protocols depend on what the installed Schneider product and the chiller panels support, which Phase 0 confirms.</figcaption>
+</figure>
+<div class="two">
+<div>
+<h3>Why this split</h3>
+<ul class="tight">
+<li><b>One owner per point.</b> Niagara writes at BACnet priority 8. Nothing in the Schneider program writes the same point, so the two systems never fight.</li>
+<li><b>Safe on comms loss.</b> The JACE toggles a heartbeat every 10 s. If a Schneider controller misses it for 60 s, it holds the running pairs at a fixed 7 °C setpoint, stops staging and alarms.</li>
+<li><b>Safeties stay hardwired.</b> Flow switches, pump-run proofs and chiller internal protections never depend on the network.</li>
+<li><b>Room to grow.</b> Old Schneider controllers can later be replaced one at a time by Niagara-based controllers without changing the plant logic.</li>
+</ul>
+</div>
+<div>
+<h3>Points the JACE needs per pair</h3>
+<table class="stack"><thead><tr><th>Group</th><th>Points</th></tr></thead><tbody>
+<tr><td data-l="Group">Chillers A, B</td><td data-l="Points">Enable, run status, CHW setpoint, demand limit, alarm, %RLA, kW</td></tr>
+<tr><td data-l="Group">Valves</td><td data-l="Points">Evap and cond isolation, evap and cond bypass: command and end-switch</td></tr>
+<tr><td data-l="Group">Pumps</td><td data-l="Points">CHWP and CDWP: start, status, speed command, speed feedback, fault</td></tr>
+<tr><td data-l="Group">Temperatures</td><td data-l="Points">CHW in, mid, out; CW in, mid, out</td></tr>
+<tr><td data-l="Group">Flow</td><td data-l="Points">CHW and CW flow per pair, flow switches</td></tr>
+</tbody></table>
+<p class="note">The mid-point temperatures between A and B are not on today's graphic. Add sensors there if they are missing; the A setpoint logic needs them.</p>
+</div>
+</div>
+</div></section>
+
+<section id="series" class="band"><div class="wrap">
+<h2>2. How a series-counterflow pair works</h2>
+<p>Chilled water passes through A and then B. Condenser water passes the other way, through B and then A. So the chiller making the coldest water (B) gets the coolest condenser water, and the chiller with the hottest condenser water (A) makes the warmest chilled water. Each compressor works across a smaller temperature lift than it would in parallel, which saves energy.</p>
+<div class="ctrls">
+<div><label for="tr">CHW return <output id="trO"></output></label><input id="tr" type="range" min="10" max="15" step="0.1" value="12.5"></div>
+<div><label for="ts">CHW supply setpoint <output id="tsO"></output></label><input id="ts" type="range" min="5.5" max="9" step="0.1" value="7"></div>
+<div><label for="tc">CW from towers <output id="tcO"></output></label><input id="tc" type="range" min="26" max="32" step="0.1" value="29.5"></div>
+<div><label for="k">Share of cooling done by A <output id="kO"></output></label><input id="k" type="range" min="0.3" max="0.7" step="0.01" value="0.5"></div>
+</div>
+<figure>
+<div class="scroll">
+<svg class="dia" viewBox="0 0 1000 340" role="img" aria-label="One pair: chilled water flows right to left through chiller A then chiller B; condenser water flows left to right through chiller B then chiller A; bypass valves around each chiller.">
+<defs>
+<marker id="ab" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--chw)"/></marker>
+<marker id="ag" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--cw)"/></marker>
+<g id="bt"><path d="M-10 -8 L10 8 L10 -8 L-10 8 Z" fill="var(--bg)" stroke="currentColor" stroke-width="1.5"/></g>
+</defs>
+<!-- bypass loops -->
+<path d="M800 130 V 64 H 560 V 130 M440 130 V 64 H 200 V 130" fill="none" stroke="var(--chw)" stroke-width="3" stroke-dasharray="7 5" opacity=".7"/>
+<path d="M800 230 V 296 H 560 V 230 M440 230 V 296 H 200 V 230" fill="none" stroke="var(--cw)" stroke-width="3" stroke-dasharray="7 5" opacity=".7"/>
+<use href="#bt" x="680" y="64"/><use href="#bt" x="320" y="64"/><use href="#bt" x="680" y="296"/><use href="#bt" x="320" y="296"/>
+<text x="680" y="44" text-anchor="middle" class="s">BP-A evap (closed)</text><text x="320" y="44" text-anchor="middle" class="s">BP-B evap (closed)</text>
+<text x="680" y="328" text-anchor="middle" class="s">BP-A cond (closed)</text><text x="320" y="328" text-anchor="middle" class="s">BP-B cond (closed)</text>
+<!-- CHW main -->
+<path d="M985 130 H 772" stroke="var(--chw)" stroke-width="5" fill="none"/>
+<path d="M770 130 H 600" stroke="var(--chw)" stroke-width="5" fill="none" opacity=".25"/>
+<path d="M588 130 H 412" stroke="var(--chw)" stroke-width="5" fill="none" marker-end="url(#ab)"/>
+<path d="M228 130 H 20" stroke="var(--chw)" stroke-width="5" fill="none" marker-end="url(#ab)"/>
+<!-- CW main -->
+<path d="M20 230 H 228" stroke="var(--cw)" stroke-width="5" fill="none" marker-end="url(#ag)"/>
+<path d="M412 230 H 588" stroke="var(--cw)" stroke-width="5" fill="none" marker-end="url(#ag)"/>
+<path d="M772 230 H 985" stroke="var(--cw)" stroke-width="5" fill="none" marker-end="url(#ag)"/>
+<!-- pumps -->
+<circle cx="880" cy="130" r="18" fill="var(--bg)" stroke="var(--chw)" stroke-width="3"/><path d="M870 122 L 890 130 L 870 138" fill="none" stroke="var(--chw)" stroke-width="2" transform="rotate(180 880 130)"/>
+<text x="880" y="168" text-anchor="middle" class="s">CHWP</text>
+<circle cx="120" cy="230" r="18" fill="var(--bg)" stroke="var(--cw)" stroke-width="3"/><path d="M110 222 L 130 230 L 110 238" fill="none" stroke="var(--cw)" stroke-width="2"/>
+<text x="120" y="268" text-anchor="middle" class="s">CDWP</text>
+<!-- chillers -->
+<g>
+<rect x="230" y="96" width="180" height="168" rx="10" fill="var(--panel)" stroke="currentColor" stroke-width="1.5"/>
+<rect x="244" y="110" width="152" height="40" rx="20" fill="color-mix(in srgb,var(--chw) 22%,var(--bg))" stroke="var(--chw)" stroke-width="2"/>
+<rect x="244" y="210" width="152" height="40" rx="20" fill="color-mix(in srgb,var(--cw) 22%,var(--bg))" stroke="var(--cw)" stroke-width="2"/>
+<text x="320" y="135" text-anchor="middle">evaporator</text><text x="320" y="235" text-anchor="middle">condenser</text>
+<text x="320" y="180" text-anchor="middle" class="t">Chiller B</text><text x="320" y="198" text-anchor="middle" class="s">downstream on CHW</text>
+</g>
+<g>
+<rect x="590" y="96" width="180" height="168" rx="10" fill="var(--panel)" stroke="currentColor" stroke-width="1.5"/>
+<rect x="604" y="110" width="152" height="40" rx="20" fill="color-mix(in srgb,var(--chw) 22%,var(--bg))" stroke="var(--chw)" stroke-width="2"/>
+<rect x="604" y="210" width="152" height="40" rx="20" fill="color-mix(in srgb,var(--cw) 22%,var(--bg))" stroke="var(--cw)" stroke-width="2"/>
+<text x="680" y="135" text-anchor="middle">evaporator</text><text x="680" y="235" text-anchor="middle">condenser</text>
+<text x="680" y="180" text-anchor="middle" class="t">Chiller A</text><text x="680" y="198" text-anchor="middle" class="s">upstream on CHW</text>
+</g>
+<!-- temperatures -->
+<g font-weight="600">
+<text x="985" y="118" text-anchor="end" id="lRet" style="fill:var(--chw)"></text><text x="985" y="152" text-anchor="end" class="s">from building</text>
+<text x="500" y="118" text-anchor="middle" id="lMid" style="fill:var(--chw)"></text><text x="500" y="152" text-anchor="middle" class="s">A setpoint</text>
+<text x="20" y="118" id="lSup" style="fill:var(--chw)"></text><text x="20" y="152" class="s">B setpoint, to building</text>
+<text x="20" y="218" id="lCi" style="fill:var(--cw)"></text><text x="20" y="252" class="s">from towers</text>
+<text x="500" y="218" text-anchor="middle" id="lCm" style="fill:var(--cw)"></text>
+<text x="985" y="218" text-anchor="end" id="lCo" style="fill:var(--cw)"></text><text x="985" y="252" text-anchor="end" class="s">to towers</text>
+</g>
+</svg>
+</div>
+<figcaption>Solid lines carry water in series mode. Dashed loops are the bypasses used when one chiller of the pair is off. On site the valves map to the MV and BP tags on the BMS graphic, to be confirmed against the P&amp;ID. Move the sliders to see the temperatures and lift change.</figcaption>
+</figure>
+<div class="two">
+<div>
+<h3>Compressor lift (water-side, simplified)</h3>
+<div class="lift" id="lift"></div>
+<p class="result" id="liftR"></p>
+<p class="note">Lift here is condenser leaving minus evaporator leaving water temperature. Real lift adds the approach temperatures, but the comparison between arrangements holds. Condenser range is taken as the same as the CHW range.</p>
+</div>
+<div>
+<h3>Operating modes of a pair</h3>
+<table class="stack"><thead><tr><th>Mode</th><th>A</th><th>B</th><th>Bypasses</th><th>Setpoints</th></tr></thead><tbody>
+<tr><td data-l="Mode"><b>Series (normal)</b></td><td data-l="A">On</td><td data-l="B">On</td><td data-l="Bypasses">All closed</td><td data-l="Setpoints">A = T<sub>mid</sub>, B = T<sub>sp</sub></td></tr>
+<tr><td data-l="Mode"><b>A only</b></td><td data-l="A">On</td><td data-l="B">Off, isolated</td><td data-l="Bypasses">BP-B evap and cond open</td><td data-l="Setpoints">A = T<sub>sp</sub></td></tr>
+<tr><td data-l="Mode"><b>B only</b></td><td data-l="A">Off, isolated</td><td data-l="B">On</td><td data-l="Bypasses">BP-A evap and cond open</td><td data-l="Setpoints">B = T<sub>sp</sub></td></tr>
+<tr><td data-l="Mode"><b>Pair off</b></td><td data-l="A">Off</td><td data-l="B">Off</td><td data-l="Bypasses">Closed; isolation closed</td><td data-l="Setpoints">Pumps off</td></tr>
+</tbody></table>
+<p class="note">Today pair 2 runs "A only" without opening BP-B, so 8 °C water leaks into the supply header. The mode table above prevents that.</p>
+</div>
+</div>
+
+<h3>Pair control logic</h3>
+<div class="code"><button class="copy" type="button">Copy</button><pre id="pairCode">// Runs every 5 s in each Pair Sequencer (one per pair)
+T_sp  = system CHWS setpoint (after reset)          // e.g. 7.0 °C
+T_ret = pair CHW entering temperature
+k     = share of cooling done by A (default 0.50, 0.35 to 0.65)
+
+// 1. Setpoints in series mode
+T_mid   = T_ret - k * (T_ret - T_sp)
+A_sp    = clamp(T_mid, T_sp + 1.0, T_ret - 0.5)
+B_sp    = T_sp
+
+// 2. Load balancing between A and B (slow trim, every 5 min)
+if |A.%RLA - B.%RLA| > 10 for 10 min:
+    k = k + 0.02 * sign(B.%RLA - A.%RLA)            // shift work toward the lighter chiller
+    k = clamp(k, 0.35, 0.65)
+
+// 3. Start a pair (called by the optimiser)
+select mode = SERIES, or A_ONLY / B_ONLY if one chiller is unavailable
+set bypasses for mode;  open isolation valves for running chillers
+wait for valve end-switches (timeout 120 s -> alarm, abort)
+start CDWP, then CHWP; wait for flow switches and flow > min (timeout 60 s)
+enable B; after 120 s enable A                       // staggered starts
+release demand limit from 40 % to 100 % over 10 min    // soft load
+
+// 4. Stop a pair
+disable A, then B; keep pumps running 5 min; close isolation valves; stop pumps
+
+// 5. Trip of one chiller while in SERIES
+switch to A_ONLY or B_ONLY: open its bypasses, isolate the tripped chiller,
+set the running chiller to T_sp, ask the optimiser to re-check capacity now</pre></div>
+</div></section>
+
+<section id="optimiser" class="band"><div class="wrap">
+<h2>3. Chiller selection optimiser: run the cheapest set of pairs</h2>
+<p>Every 5 minutes the optimiser lists every combination of available pairs, drops those that can't carry the load safely, predicts the plant kW of the rest and picks the lowest. It only changes the running set when the saving is real and lasts, so chillers don't cycle.</p>
+<ol class="steps">
+<li><b>Measure</b>Load from BTU meter, CHWS, CW temperature, availability</li>
+<li><b>Enumerate</b>All combinations of large and small pairs</li>
+<li><b>Filter</b>Capacity with margin, min load, flow limits</li>
+<li><b>Predict</b>Chiller kW from part-load curves plus pump kW</li>
+<li><b>Choose</b>Lowest kW, with hysteresis and min run times</li>
+<li><b>Act</b>Pick pairs by run hours, call pair sequencers</li>
+</ol>
+<div class="ctrls">
+<div><label for="ld">Plant load <output id="ldO"></output></label><input id="ld" type="range" min="500" max="12500" step="50" value="3100"></div>
+<div><label for="cw">CW from towers <output id="cwO"></output></label><input id="cw" type="range" min="26" max="32" step="0.1" value="29"></div>
+<div><label for="mg">Spare capacity kept <output id="mgO"></output></label><input id="mg" type="range" min="0" max="25" step="1" value="10"></div>
+</div>
+<p class="result" id="optR"></p>
+<div class="fig" id="optFig"><svg id="optSvg" role="img" aria-label="Plant kW per RT against load for each combination of pairs, with the lowest envelope highlighted"></svg></div>
+<p class="note" style="margin-top:8px">Grey lines: each combination across the load range it can carry. Orange: the optimiser's choice at every load. Dot: the load set above. Curves use an illustrative centrifugal part-load model and pump powers, not site data; Phase 0 replaces them with the chiller OEM selections and measured kW.</p>
+<div class="scroll" style="margin-top:16px"><table id="optT"><thead><tr><th>Combination</th><th class="n">On line RT</th><th class="n">Part load</th><th class="n">Chiller kW</th><th class="n">Pump kW</th><th class="n">Plant kW</th><th class="n">kW/RT</th></tr></thead><tbody></tbody></table></div>
+
+<h3>Optimiser logic</h3>
+<div class="code"><button class="copy" type="button">Copy</button><pre>// Runs every 5 min in the JACE, and at once on a trip or capacity alarm
+Q      = plant load (RT), 10-min average from BTU meter
+pairs  = available pairs (no lockout, valves and pumps healthy), with size 3,400 or 1,700 RT
+best   = none
+
+for each subset S of pairs (non-empty):
+    cap = sum(size of S)
+    plr = Q / cap
+    if cap * (1 - margin) < Q:   continue          // not enough spare capacity
+    if plr < 0.25:               continue          // below chiller min load
+    if flow per pair outside limits: continue
+    kW  = sum over S of chillerKW(size, plr, CHWS, CW_in) * 0.95 (series credit)
+        + sum over S of pumpKW(pair)
+    keep S with lowest kW -> best
+
+// Anti-cycling
+if best needs MORE capacity than running set and running plr > max for 5 min:
+    stage up now                                   // comfort first
+elif best differs from running set and saves > 3 % for 15 min
+     and every pair to stop has run > 30 min and every pair to start has been off > 15 min
+     and starts this hour < 3 per chiller:
+    switch: start new pairs first, wait until stable, then stop old pairs
+// Within equal sizes, start the pair with the fewest run hours, stop the one with the most</pre></div>
+<div class="two">
+<div>
+<h3>What feeds the model</h3>
+<ul class="tight">
+<li><b>Chiller curves.</b> OEM part-load data (kW at 25, 50, 75, 100 % load and several condenser temperatures) for the 1,700 and 850 RT units, fitted to a curve per chiller.</li>
+<li><b>Calibration.</b> 2 to 4 weeks of trended kW, load and temperatures, used to correct each curve to how the chiller really runs.</li>
+<li><b>Pump power.</b> Measured kW of CHWP and CDWP at the speeds each pair needs.</li>
+<li><b>Towers.</b> Add fan kW and a condenser water reset once towers are integrated.</li>
+</ul>
+</div>
+<div>
+<h3>How it goes live</h3>
+<ul class="tight">
+<li><b>Advisory mode, 2 to 4 weeks.</b> The optimiser shows its recommended set on the graphic and logs what it would have saved. Operators still stage.</li>
+<li><b>Auto mode.</b> After sign-off the optimiser drives the pair sequencers. An operator switch returns to fixed priority staging at any time.</li>
+<li><b>Proof of savings.</b> Plant kW/RT before and after, at matched load and weather, reported monthly.</li>
+</ul>
+</div>
+</div>
+</div></section>
+
+<section id="build" class="band"><div class="wrap">
+<h2>4. Building it in Niagara</h2>
+<div class="two">
+<div>
+<table class="stack"><thead><tr><th>Piece</th><th>How it is built</th></tr></thead><tbody>
+<tr><td data-l="Piece">Integration</td><td data-l="How it is built">BACnet and Modbus networks in the JACE station; points discovered, named and tagged (Haystack or Niagara tags) to one standard per pair</td></tr>
+<tr><td data-l="Piece">Pair sequencer</td><td data-l="How it is built">One wiresheet built from kitControl blocks (timers, logic, PID, select), saved as a template and copied five times</td></tr>
+<tr><td data-l="Piece">Optimiser</td><td data-l="How it is built">A Niagara Program object (or small custom module) holding the enumeration and kW model; curve coefficients as writable points</td></tr>
+<tr><td data-l="Piece">Parameters</td><td data-l="How it is built">Setpoints, margins, timers and k on one protected settings page; changes logged in the audit history</td></tr>
+<tr><td data-l="Piece">Graphics</td><td data-l="How it is built">Plant overview, one page per pair showing mode and valves, optimiser page with recommended vs running set</td></tr>
+<tr><td data-l="Piece">Histories</td><td data-l="How it is built">1-min trends of every temperature, flow, kW and command; kept on the Supervisor for M&amp;V</td></tr>
+</tbody></table>
+</div>
+<div>
+<h3>Testing before it touches the plant</h3>
+<ul class="tight">
+<li>Run the station on a bench JACE with simulated points; replay trended days through the optimiser.</li>
+<li>Cut over one pair at a time. The other pairs stay in their current mode.</li>
+<li>Witness tests per pair: series start, A only, B only, trip of A, trip of B, comms loss, power fail restart.</li>
+<li>Plant tests: stage up and down across the load range, rotation, optimiser switch between large and small pairs.</li>
+</ul>
+<h3>Needed from the customer</h3>
+<ul class="tight">
+<li>As-built P&amp;IDs and valve schedule.</li>
+<li>Chiller make, model and OEM selection sheets.</li>
+<li>Schneider system details and program backups.</li>
+<li>Chiller power metering, or approval to add it.</li>
+</ul>
+</div>
+</div>
+</div></section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const f1=v=>v.toFixed(1);
+/* Series-counterflow explainer */
+function pair(){
+  const tr=+$('tr').value, ts=Math.min(+$('ts').value,tr-1), tc=+$('tc').value, k=+$('k').value;
+  $('trO').textContent=f1(tr)+' °C';$('tsO').textContent=f1(+$('ts').value)+' °C';$('tcO').textContent=f1(tc)+' °C';$('kO').textContent=Math.round(k*100)+' %';
+  const dt=tr-ts, tm=tr-k*dt, cRange=dt, cm=tc+(1-k)*cRange, co=tc+cRange;
+  $('lRet').textContent=f1(tr)+' °C';$('lMid').textContent=f1(tm)+' °C';$('lSup').textContent=f1(ts)+' °C';
+  $('lCi').textContent=f1(tc)+' °C';$('lCm').textContent=f1(cm)+' °C';$('lCo').textContent=f1(co)+' °C';
+  const rows=[['Parallel, each chiller',co-ts,'var(--mute)'],['Series, chiller B',cm-ts,'var(--chw)'],['Series, chiller A',co-tm,'var(--cw)']];
+  const mx=Math.max(...rows.map(r=>r[1]))*1.05;
+  $('lift').innerHTML=rows.map(r=>`<span>${r[0]}</span><span class="bar"><i style="width:${(r[1]/mx*100).toFixed(1)}%;background:${r[2]}"></i></span><span class="v">${f1(r[1])} K</span>`).join('');
+  const avg=((cm-ts)+(co-tm))/2;
+  $('liftR').innerHTML=`Average lift falls from ${f1(co-ts)} K to <b>${f1(avg)} K</b>, about ${Math.round((1-avg/(co-ts))*100)} % lower. Compressor power per RT falls roughly with lift.`;
+}
+['tr','ts','tc','k'].forEach(id=>$(id).addEventListener('input',pair));pair();
+
+/* Optimiser demo (illustrative model) */
+const L=3400,S=1700;
+const combos=[];for(let a=0;a<=3;a++)for(let b=0;b<=2;b++)if(a+b)combos.push({a,b,cap:a*L+b*S});
+const name=c=>[c.a?`${c.a} × large pair`:'',c.b?`${c.b} × small pair`:''].filter(Boolean).join(' + ');
+const kwrt=(p,cw)=>(0.5+0.45*(p-0.75)**2+0.012/p)*(1+0.022*(cw-29.5))*0.95;
+const pumps=c=>c.a*240+c.b*120;
+function evalC(c,q,cw,m){const p=q/c.cap;if(c.cap*(1-m)<q||p<0.25)return null;const ch=q*kwrt(p,cw),pu=pumps(c);return{c,p,ch,pu,tot:ch+pu,kr:(ch+pu)/q}}
+function bestAt(q,cw,m){let b=null;for(const c of combos){const r=evalC(c,q,cw,m);if(r&&(!b||r.tot<b.tot))b=r}return b}
+const s=$('optSvg'),fig=$('optFig');
+function draw(){
+  const q=+$('ld').value,cw=+$('cw').value,m=+$('mg').value/100;
+  $('ldO').textContent=q.toLocaleString('en')+' RT';$('cwO').textContent=f1(cw)+' °C';$('mgO').textContent=Math.round(m*100)+' %';
+  const W=fig.clientWidth,H=fig.clientHeight,ml=W<520?40:52,mr=16,mt=16,mb=36,x0=0,x1=13600,y0=0.4,y1=1.1;
+  const X=v=>ml+(v-x0)/(x1-x0)*(W-ml-mr),Y=v=>mt+(1-(v-y0)/(y1-y0))*(H-mt-mb);
+  let g='';
+  for(let v=0.4;v<=1.101;v+=0.1){g+=`<line x1="${ml}" x2="${W-mr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${ml-6}" y="${Y(v)+4}" text-anchor="end">${v.toFixed(1)}</text>`}
+  const step=W<520?4000:2000;for(let v=0;v<=x1;v+=step){g+=`<text x="${X(v)}" y="${H-12}" text-anchor="middle">${(v/1000)}k</text>`}
+  g+=`<text x="${ml}" y="${mt-4}" style="font-weight:600">plant kW/RT</text><text x="${W-mr}" y="${H-12}" text-anchor="end">${W<520?'':'load, RT'}</text>`;
+  for(const c of combos){let d='';for(let v=300;v<=x1;v+=50){const r=evalC(c,v,cw,m);if(r&&r.kr<=y1){d+=(d?'L':'M')+X(v).toFixed(1)+' '+Y(r.kr).toFixed(1)}else if(d&&!r)break}
+    if(d)g+=`<path d="${d}" fill="none" stroke="var(--mute)" stroke-width="1" opacity=".55"/>`}
+  let e='';for(let v=300;v<=x1;v+=50){const r=bestAt(v,cw,m);if(r&&r.kr<=y1)e+=(e?'L':'M')+X(v).toFixed(1)+' '+Y(r.kr).toFixed(1)}
+  g+=`<path d="${e}" fill="none" stroke="var(--ctl)" stroke-width="3"/>`;
+  const b=bestAt(q,cw,m);
+  if(b&&b.kr<=y1)g+=`<line x1="${X(q)}" x2="${X(q)}" y1="${mt}" y2="${H-mb}" stroke="var(--ctl)" stroke-dasharray="3 4"/><circle cx="${X(q)}" cy="${Y(b.kr)}" r="6" fill="var(--ctl)" stroke="var(--bg)" stroke-width="2"/>`;
+  s.innerHTML=g;
+  const rows=combos.map(c=>evalC(c,q,cw,m)).filter(Boolean).sort((p,r)=>p.tot-r.tot);
+  $('optT').tBodies[0].innerHTML=rows.length?rows.map((r,i)=>`<tr class="${i?'':'best'}"><td>${name(r.c)}</td><td class="n">${r.c.cap.toLocaleString('en')}</td><td class="n">${Math.round(r.p*100)} %</td><td class="n">${Math.round(r.ch).toLocaleString('en')}</td><td class="n">${r.pu}</td><td class="n">${Math.round(r.tot).toLocaleString('en')}</td><td class="n">${r.kr.toFixed(3)}</td></tr>`).join(''):'<tr><td colspan="7">No combination carries this load with the spare capacity set. Lower the margin or the load.</td></tr>';
+  if(b){const today=6800;$('optR').innerHTML=`At ${q.toLocaleString('en')} RT the optimiser runs <b>${name(b.c)}</b> (${b.c.cap.toLocaleString('en')} RT on line, ${Math.round(b.p*100)} % loaded, ${b.kr.toFixed(2)} kW/RT).`+(q>=2800&&q<=3400?` The screenshot showed five chillers, about ${today.toLocaleString('en')} RT, on line for a similar load.`:'')}else $('optR').textContent='No feasible combination at these settings.';
+}
+const ro=new ResizeObserver(draw);ro.observe(fig);
+['ld','cw','mg'].forEach(id=>$(id).addEventListener('input',draw));
+
+for(const btn of document.querySelectorAll('.copy'))btn.addEventListener('click',async()=>{const t=btn.nextElementSibling.textContent;try{await navigator.clipboard.writeText(t);btn.textContent='Copied'}catch(e){btn.textContent='Select and copy'}setTimeout(()=>btn.textContent='Copy',1800)});
+}
+</script>
+</body></html>
